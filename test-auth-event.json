@@ -1,0 +1,31 @@
+{
+  "httpMethod": "GET",
+  "path": "/tasks",
+  "headers": {
+    "Authorization": "Bearer eyJraWQiOiJaSCtnMXhlZ3RjOUxIWm1oeFJwclwvNkNJd29lMGpCa3pVXC8xT1R2YW1BNTg9IiwiYWxnIjoiUlMyNTYifQ.eyJzdWIiOiJkMmY1ODQzNC1mMDMxLTcwYmEtMWE3MC05YjRhZDAwY2MwNzkiLCJpc3MiOiJodHRwczpcL1wvY29nbml0by1pZHAuZXUtd2VzdC0xLmFtYXpvbmF3cy5jb21cL2V1LXdlc3QtMV96cVk3eUZUM2EiLCJjbGllbnRfaWQiOiI0MjI5aG5rN2ZhaTQwZjAxcTV2aDNpMWJvaCIsIm9yaWdpbl9qdGkiOiIwMWJkMGRiZS03MTFiLTQ1MGQtOGE0My02NGQ3OWY5NGEzNzYiLCJldmVudF9pZCI6IjkyMmE4YzJkLWEyZGMtNDc3Zi05OTI1LWNlOGQ0OTgyZGEzNyIsInRva2VuX3VzZSI6ImFjY2VzcyIsInNjb3BlIjoiYXdzLmNvZ25pdG8uc2lnbmluLnVzZXIuYWRtaW4iLCJhdXRoX3RpbWUiOjE3NTkzMTgwNjksImV4cCI6MTc1OTMyMTY2OSwiaWF0IjoxNzU5MzE4MDY5LCJqdGkiOiIwYjQwOTZiYS00NzIxLTQxMTAtOGVhYS02Y2RhODEyMTU0NGQiLCJ1c2VybmFtZSI6IndpbmZ1bC50YXlsb3JAYW1hbGl0ZWNodHJhaW5pbmcub3JnIn0.oqUm0xxhgaqu360YXjredFTYWpOcwmkU3Rfk1q_bMpZyYGTALnrY42cb5hOlWeTTNaa1PQ4LypOWWeQ9XRyHDChqBMH10AuSAYW5gsgR7sX-4QSkv8daSTKMXG99aJE75kY7EI4Jvq3ek8BB3IOLJ9II4gHIBIJ4iO0pKb6hVHIHFpnjZKauudc8gAFsQiXJVsjz7VZF0Uzi52tAMOa-2cNEtqPybdhER5FXkWy8ghzJF5W3u7Jc686TlZOPC5EucLMVcIk3YwKe4dX7Fvc9-3R04HgeS8Oix4wAlAsSIUUXOK-wSF0cQD8cyWv6aP7xXbwnt5mlVTwHTlPKbXOTxg"
+  },
+  "requestContext": {
+    "requestId": "test-request",
+    "accountId": "714377355835",
+    "stage": "prod",
+    "httpMethod": "GET",
+    "path": "/tasks",
+    "identity": {
+      "cognitoIdentityPoolId": null,
+      "cognitoIdentityId": null,
+      "apiKey": null,
+      "cognitoAuthenticationType": null,
+      "userArn": null,
+      "apiKeyId": null,
+      "userAgent": "Custom User Agent String",
+      "accountId": null,
+      "caller": null,
+      "sourceIp": "127.0.0.1",
+      "accessKey": null,
+      "cognitoAuthenticationProvider": null,
+      "user": null
+    }
+  },
+  "body": null,
+  "isBase64Encoded": false
+}

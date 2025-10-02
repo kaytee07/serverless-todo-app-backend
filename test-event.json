@@ -1,0 +1,14 @@
+{
+  "httpMethod": "GET",
+  "path": "/tasks",
+  "headers": {
+    "Authorization": "test"
+  },
+  "requestContext": {
+    "requestId": "test-request",
+    "accountId": "714377355835",
+    "stage": "prod"
+  },
+  "body": null,
+  "isBase64Encoded": false
+}
