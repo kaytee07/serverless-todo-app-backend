@@ -1,0 +1,281 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: To-Do App Backend
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: TodoUserPool
+      AutoVerifiedAttributes: [email]
+      LambdaConfig:
+        PostAuthentication: !GetAtt PostAuthLambda.Arn
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: false
+          RequireLowercase: false
+          RequireNumbers: false
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Mutable: false
+          Required: true
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: TodoAppClient
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_ADMIN_USER_PASSWORD_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: TodoTasks
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      BillingMode: PAY_PER_REQUEST
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+
+  NotificationTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: TaskExpiryTopic
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SchedulerLambdaInvokePolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ExpiryHandlerLambda.Arn
+
+  ExpiryHandlerLambdaInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt ExpiryHandlerLambda.Arn
+      Action: lambda:InvokeFunction
+      Principal: scheduler.amazonaws.com
+      SourceArn: !Sub arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/${Environment}-task-expiry
+
+
+  ExpiryHandlerLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java17
+      Timeout: 30
+      MemorySize: 512
+      CodeUri: ./  # Create a separate dir for this Lambda, similar to post-auth
+      Handler: com.taylor.backend.ExpiryHandler::handleRequest
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TasksTable
+          TOPIC_ARN: !Ref NotificationTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+        - AmazonSNSFullAccess
+
+  PostAuthLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.taylor.backend.PostAuthHandler::handleRequest
+      Runtime: java17
+      CodeUri: ./
+      MemorySize: 512
+      Timeout: 15
+      Environment:
+        Variables:
+          TOPIC_ARN: !Ref NotificationTopic
+      Policies:
+        - AmazonSNSFullAccess
+
+  PostAuthPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref PostAuthLambda
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt UserPool.Arn
+
+  ExpiryQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: TaskExpiryQueue.fifo
+      FifoQueue: true
+      ContentBasedDeduplication: true
+
+  ApiLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: com.taylor.backend.handler.StreamLambdaHandler::handleRequest
+      Runtime: java17
+      MemorySize: 1024
+      Timeout: 30
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TasksTable
+          EXPIRY_LAMBDA_ARN: !GetAtt ExpiryHandlerLambda.Arn
+          SCHEDULER_ROLE_ARN: !GetAtt SchedulerRole.Arn
+          MAIN_CLASS: com.taylor.backend.BackendApplication
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - scheduler:CreateSchedule
+                - scheduler:UpdateSchedule
+                - scheduler:DeleteSchedule
+                - scheduler:GetSchedule
+              Resource: "arn:aws:scheduler:*:*:schedule/default/*"
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt SchedulerRole.Arn
+        
+
+  ApiGateway:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            AuthorizationType: COGNITO_USER_POOLS
+            Identity:
+              Header: Authorization
+            UserPoolArn: !GetAtt UserPool.Arn
+      DefinitionBody:
+        openapi: 3.0.1
+        info:
+          title: TodoApi
+        paths:
+          /tasks:
+            get:
+              security:
+                - CognitoAuthorizer: []
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiLambda.Arn}/invocations
+                httpMethod: POST
+            post:
+              security:
+                - CognitoAuthorizer: []
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiLambda.Arn}/invocations
+                httpMethod: POST
+          /tasks/{taskId}:
+            put:
+              security:
+                - CognitoAuthorizer: []
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiLambda.Arn}/invocations
+                httpMethod: POST
+            delete:
+              security:
+                - CognitoAuthorizer: []
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                uri: !Sub arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiLambda.Arn}/invocations
+                httpMethod: POST
+
+  ApiLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiLambda
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${ApiGateway}/*/*
+
+  StreamProcessorLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: com.taylor.backend.handler.StreamProcessor::handleRequest
+      Runtime: java17
+      Events:
+        TaskStreamEvent:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt TasksTable.StreamArn
+            BatchSize: 10
+            StartingPosition: LATEST
+      Policies:
+        - AmazonSQSFullAccess
+
+  CancelLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: com.taylor.backend.CancelHandler::handleRequest
+      Runtime: java17
+      Events:
+        SQS:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ExpiryQueue.Arn
+            BatchSize: 1  
+      Policies:
+        - AmazonEventBridgeSchedulerFullAccess
+
+Globals:
+  Function:
+    Tracing: Active
+    Runtime: java17
+    MemorySize: 512
+    Timeout: 30
+
+
+Outputs:
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  TasksTableName:
+    Value: !Ref TasksTable
+  TasksTableArn:
+    Value: !GetAtt TasksTable.Arn
+  TasksTableStreamArn:
+    Value: !GetAtt TasksTable.StreamArn
+  NotificationTopicArn:
+    Value: !Ref NotificationTopic
+  ApiUrl:
+    Description: "API Gateway URL"
+    Value: !Sub "https://${ApiGateway}.execute-api.${AWS::Region}.amazonaws.com/prod/"
