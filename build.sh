@@ -1,3 +1,3 @@
 #!/bin/bash
 mvn package
-sam build -t template.yaml
+sam build -t template.yamlsa

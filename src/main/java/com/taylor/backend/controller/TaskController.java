@@ -20,6 +20,30 @@ public class TaskController {
         this.taskService = taskService;
     }
 
+    // ADD THESE OPTIONS METHODS FOR CORS PREFLIGHT
+    @RequestMapping(method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsForTasks() {
+        return ResponseEntity.ok()
+                .header("Access-Control-Allow-Origin", "https://main.d3vu6003i8l5a3.amplifyapp.com")
+                .header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+                .header("Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent")
+                .header("Access-Control-Allow-Credentials", "true")
+                .header("Access-Control-Max-Age", "3600")
+                .build();
+    }
+
+    @RequestMapping(value = "/{taskId}", method = RequestMethod.OPTIONS)
+    public ResponseEntity<Void> optionsForTaskById() {
+        return ResponseEntity.ok()
+                .header("Access-Control-Allow-Origin", "https://main.d3vu6003i8l5a3.amplifyapp.com")
+                .header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+                .header("Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent")
+                .header("Access-Control-Allow-Credentials", "true")
+                .header("Access-Control-Max-Age", "3600")
+                .build();
+    }
+
+    // Your existing methods...
     @PostMapping
     public ResponseEntity<ApiResponse<Task>> create(@RequestBody TaskRequest request, Authentication authentication) {
         String userId = getUserIdFromAuth(authentication);

@@ -1,7 +1,9 @@
 package com.taylor.backend.config;
+import jakarta.ws.rs.HttpMethod;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -20,6 +22,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Allow OPTIONS requests for CORS preflight without authentication
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/tasks/**").authenticated()
                         .anyRequest().permitAll()
                 )
@@ -27,7 +31,9 @@ public class SecurityConfig {
                         .jwt(jwt -> jwt
                                 .jwkSetUri(issuerUri + "/.well-known/jwks.json")
                         )
-                );
+                )
+                // Enable CORS with your existing CorsConfig
+                .cors(Customizer.withDefaults());
         return http.build();
     }
 }
